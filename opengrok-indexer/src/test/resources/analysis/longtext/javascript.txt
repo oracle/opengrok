@@ -1,0 +1,6 @@
+const first = "alpha_123 42_file.txt _7foo/bar.txt prefixhttp://example.com/a?b=c#d foo@example.com /dir/file.txt a--b ../ ";
+const second = 'alpha_123 42_file.txt _7foo/bar.txt prefixhttp://example.com/a?b=c#d foo@example.com /dir/file.txt a--b ../ ';
+const third = `alpha_123 42_file.txt _7foo/bar.txt prefixhttp://example.com/a?b=c#d foo@example.com /dir/file.txt a--b ../ ${first}`;
+/*alpha_123 42_file.txt _7foo/bar.txt prefixhttp://example.com/a?b=c#d foo@example.com /dir/file.txt a--b ../ */
+//alpha_123 42_file.txt _7foo/bar.txt prefixhttp://example.com/a?b=c#d foo@example.com /dir/file.txt a--b ../
+function after(value) { return value; }

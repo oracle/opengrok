@@ -224,3 +224,8 @@
         onUriMatched(yytext(), yychar, StringUtils.APOS_NO_BSESC);
     }
 }
+
+<STRING, COMMENT, SCOMMENT, QSTRING, TEMPLATE> {
+%include ../CommonPrefixedFile.lexh
+%include ../CommonPlainWords.lexh
+}
