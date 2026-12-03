@@ -18,7 +18,7 @@
  */
 
 /*
- * Copyright (c) 2009, 2025, Oracle and/or its affiliates. All rights reserved.
+ * Copyright (c) 2009, 2026, Oracle and/or its affiliates. All rights reserved.
  * Portions Copyright (c) 2017, Chris Fraire <cfraire@me.com>.
  */
 package org.opengrok.indexer.history;
@@ -29,6 +29,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.opengrok.indexer.condition.EnabledForRepository;
@@ -44,6 +45,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.URISyntaxException;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -74,6 +76,8 @@ import static org.opengrok.indexer.condition.RepositoryInstalled.Type.MERCURIAL;
  */
 @EnabledForRepository(MERCURIAL)
 public class MercurialRepositoryTest {
+
+    private static final String AUTHOR_EMAIL = "snufkin@example.com";
 
     /**
      * Revision numbers present in the Mercurial test repository, in the order
@@ -197,7 +201,7 @@ public class MercurialRepositoryTest {
 
         final Map<String, String> env = new HashMap<>();
         // Set the user to record commits in order to prevent hg commands entering interactive mode.
-        env.put("HGUSER", "Snufkin <snufkin@example.com>");
+        env.put("HGUSER", "Snufkin <" + AUTHOR_EMAIL + ">");
         Executor exec = new Executor(commandWithArgs, reposRoot, env);
         int exitCode = exec.exec();
         assertEquals(0, exitCode, "command '" + commandWithArgs + "' failed."
@@ -279,6 +283,25 @@ public class MercurialRepositoryTest {
         }
         assertNotSame(0, stringBuilder.length());
         assertEquals(exp_str, stringBuilder.toString());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"--help", "-r"})
+    void testGetHistoryGetWithOptionLikeFilename(String filename) throws Exception {
+        String content = "test content\n";
+        File file = new File(repositoryRoot, filename);
+        Files.writeString(file.toPath(), content);
+        runHgCommand(repositoryRoot, "add", "--", filename);
+        runHgCommand(repositoryRoot, "commit", "-m", "Add test file", "--", filename);
+
+        MercurialRepository mr = (MercurialRepository) RepositoryFactory.getRepository(repositoryRoot);
+        assertNotNull(mr);
+        String revision = mr.getHistory(file).getHistoryEntries().getFirst().getRevision();
+
+        try (InputStream input = mr.getHistoryGet(repositoryRoot.getCanonicalPath(), filename, revision)) {
+            assertNotNull(input);
+            assertEquals(content, new String(input.readAllBytes(), StandardCharsets.UTF_8));
+        }
     }
 
     /**
@@ -438,6 +461,35 @@ public class MercurialRepositoryTest {
         assertFalse(file.exists());
         Annotation annotation = hgRepo.annotate(file, null);
         assertNull(annotation);
+    }
+
+    private static Stream<Arguments> provideParametersForAnnotationWithOptionLikeFilenameTest() {
+        return Stream.of(
+                Arguments.of("--help", false),
+                Arguments.of("--help", true),
+                Arguments.of("-r", false),
+                Arguments.of("-r", true)
+        );
+    }
+
+    @ParameterizedTest
+    @MethodSource("provideParametersForAnnotationWithOptionLikeFilenameTest")
+    void testAnnotateWithOptionLikeFilename(String filename, boolean useRevision) throws Exception {
+        File file = new File(repositoryRoot, filename);
+        Files.writeString(file.toPath(), "test content\n");
+        runHgCommand(repositoryRoot, "add", "--", filename);
+        runHgCommand(repositoryRoot, "commit", "-m", "Add test file", "--", filename);
+
+        MercurialRepository mr = (MercurialRepository) RepositoryFactory.getRepository(repositoryRoot);
+        assertNotNull(mr);
+        RuntimeEnvironment.getInstance().setRepositories(repository.getSourceRoot());
+        String revision = mr.getHistory(file).getHistoryEntries().getFirst().getRevision();
+
+        Annotation annotation = mr.annotate(file, useRevision ? revision : null);
+        assertNotNull(annotation);
+        assertEquals(1, annotation.size());
+        assertEquals(revision, annotation.getRevision(1));
+        assertEquals(AUTHOR_EMAIL, annotation.getAuthor(1));
     }
 
     private static Stream<Triple<String, List<String>, List<String>>> provideParametersForPositiveAnnotationTest() {
