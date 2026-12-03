@@ -214,3 +214,8 @@ File = [a-zA-Z]{FNameChar}* "." ([cChHsStT] | [Cc][Oo][Nn][Ff] |
         onUriMatched(yytext(), yychar, StringUtils.APOS_NO_BSESC);
     }
 }
+
+<STRING, COMMENT, SCOMMENT, QSTRING> {
+%include ../CommonPrefixedFile.lexh
+%include ../CommonPlainWords.lexh
+}

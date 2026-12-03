@@ -179,3 +179,7 @@ NameChar = {FileChar}|"."
 [[\s]--[\n]]    { onNonSymbolMatched(yytext(), yychar); }
 [^\n]    { chkLOC(); onNonSymbolMatched(yytext(), yychar); }
 }
+
+<YYINITIAL, COMMENT, CDATA, STRING, SSTRING> {
+%include ../CommonPlainWords.lexh
+}

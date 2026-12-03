@@ -71,3 +71,6 @@ File = {FNameChar}+ "." ([a-zA-Z]+) {FNameChar}*
 {WhspChar}*{EOL}    { onEndOfLineMatched(yytext(), yychar); }
 [[\s]--[\n]]    { onNonSymbolMatched(yytext(), yychar); }
 [^\n]    { phLOC(); onNonSymbolMatched(yytext(), yychar); }
+
+/* Consume indentation once instead of rescanning it for a missing newline. */
+{WhspChar}+ { onNonSymbolMatched(yytext(), yychar); }
