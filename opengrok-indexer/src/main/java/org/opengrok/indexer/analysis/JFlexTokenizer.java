@@ -39,8 +39,6 @@ import org.apache.lucene.util.AttributeImpl;
 public class JFlexTokenizer extends Tokenizer
     implements SymbolMatchedListener {
 
-    private static final int LUCENE_MAX_TOKEN_LENGTH = 32766;
-
     private final ScanningSymbolMatcher matcher;
     private boolean didSetAttribsValues;
 
@@ -136,14 +134,8 @@ public class JFlexTokenizer extends Tokenizer
         clearAttributesEtc();
         if (start < Integer.MAX_VALUE && end < Integer.MAX_VALUE) {
 
-            if (str.length() > LUCENE_MAX_TOKEN_LENGTH) {
-                str = str.substring(0, LUCENE_MAX_TOKEN_LENGTH);
-                /*
-                 * Leave `end` unadjusted. The truncated string will represent
-                 * the full source text, similar to how a Lucene synonym is an
-                 * alternative representation of full source text.
-                 */
-            }
+            // Keep source offsets unchanged when truncating the indexed term.
+            str = Utf8TermLimiter.truncate(str);
 
             /*
              * FIXME increasing below by one(default) might be tricky, need more
