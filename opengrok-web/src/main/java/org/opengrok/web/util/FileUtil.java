@@ -43,9 +43,8 @@ public class FileUtil {
      * @throws FileNotFoundException if the file constructed from the {@code path} parameter and source root
      * does not exist
      * @throws InvalidPathException if the file constructed from the {@code path} parameter and source root
-     * leads outside source root
+     * leads outside source root or if the path is empty
      * @throws NoPathParameterException if the {@code path} parameter is {@code null}
-     * @throws InvalidPathException if the {@code path} parameter is empty
      */
     @SuppressWarnings("lgtm[java/path-injection]")
     public static File toFile(String path) throws NoPathParameterException, IOException {
@@ -57,15 +56,15 @@ public class FileUtil {
         }
 
         File file = new File(env.getSourceRootFile(), path);
-        if (!file.getCanonicalFile().toPath().startsWith(env.getSourceRootPath())) {
-            throw new InvalidPathException(path,
-                    String.format("Path '%s' points to outside of source root", path));
+        File canonicalFile = file.getCanonicalFile();
+        if (!canonicalFile.toPath().startsWith(env.getSourceRootPath())) {
+            throw new InvalidPathException(path, "Path points to outside of source root");
         }
 
-        if (!file.exists()) {
+        if (!canonicalFile.exists()) {
             throw new FileNotFoundException(String.format("File '%s' not found", file));
         }
 
-        return file;
+        return canonicalFile;
     }
 }
