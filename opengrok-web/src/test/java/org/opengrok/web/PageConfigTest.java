@@ -51,6 +51,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -90,6 +91,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.opengrok.indexer.condition.RepositoryInstalled.Type.MERCURIAL;
 import static org.opengrok.indexer.history.LatestRevisionUtil.getLatestRevision;
+import static org.opengrok.indexer.index.Indexer.PATH_SEPARATOR;
 import static org.opengrok.indexer.web.Util.fixPathIfWindows;
 
 /**
@@ -298,6 +300,53 @@ class PageConfigTest {
         // Cleanup.
         file.delete();
         link.toFile().delete();
+    }
+
+    @EnabledOnOs({OS.LINUX, OS.MAC, OS.SOLARIS, OS.AIX, OS.OTHER})
+    @Test
+    void testResourceFilesRejectSymlinksOutsideSourceRoot(@TempDir Path externalRoot) throws IOException {
+        Path sourceRoot = Path.of(repository.getSourceRoot());
+        Path links = Files.createTempDirectory(sourceRoot, "resource-links-");
+        Path externalFile = Files.createFile(externalRoot.resolve("external-file"));
+        Path externalDirectory = Files.createDirectory(externalRoot.resolve("external-directory"));
+        Files.createFile(externalDirectory.resolve("secret"));
+
+        Path externalFileLink = links.resolve("external-file");
+        Path externalDirectoryLink = links.resolve("external-directory");
+        Path internalFileLink = links.resolve("internal-file");
+        Files.createSymbolicLink(externalFileLink, links.relativize(externalFile));
+        Files.createSymbolicLink(externalDirectoryLink, links.relativize(externalDirectory));
+        Files.createSymbolicLink(internalFileLink, links.relativize(sourceRoot.resolve("git/main.c")));
+
+        try {
+            String externalFilePath = toRequestPath(sourceRoot, externalFileLink);
+            PageConfig externalFileConfig = PageConfig.get(createRequest(
+                    "/source", "/xref", externalFilePath));
+            assertNull(externalFileConfig.getResourceFile(externalFilePath));
+            assertNull(externalFileConfig.canProcess());
+
+            String externalDirectoryPath = toRequestPath(sourceRoot, externalDirectoryLink);
+            PageConfig externalDirectoryConfig = PageConfig.get(createRequest(
+                    "/source", "/xref", externalDirectoryPath));
+            assertNull(externalDirectoryConfig.canProcess());
+            assertTrue(externalDirectoryConfig.getResourceFileList().isEmpty());
+
+            String internalFilePath = toRequestPath(sourceRoot, internalFileLink);
+            PageConfig internalFileConfig = PageConfig.get(createRequest(
+                    "/source", "/xref", internalFilePath));
+            assertNotNull(internalFileConfig.getResourceFile(internalFilePath));
+            assertEquals("", internalFileConfig.canProcess());
+        } finally {
+            Files.deleteIfExists(internalFileLink);
+            Files.deleteIfExists(externalDirectoryLink);
+            Files.deleteIfExists(externalFileLink);
+            Files.deleteIfExists(links);
+        }
+    }
+
+    private static String toRequestPath(Path sourceRoot, Path path) {
+        return PATH_SEPARATOR + sourceRoot.relativize(path).toString()
+                .replace(File.separatorChar, PATH_SEPARATOR);
     }
 
     @Test

@@ -36,6 +36,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Paths;
 import java.security.InvalidParameterException;
 import java.util.ArrayList;
@@ -96,6 +97,8 @@ import org.opengrok.indexer.web.SearchHelper;
 import org.opengrok.indexer.web.SortOrder;
 import org.opengrok.indexer.web.Util;
 import org.opengrok.indexer.web.messages.MessagesContainer.AcceptedMessage;
+import org.opengrok.web.util.FileUtil;
+import org.opengrok.web.util.NoPathParameterException;
 import org.suigeneris.jrcs.diff.Diff;
 import org.suigeneris.jrcs.diff.DifferentiationFailedException;
 
@@ -490,7 +493,7 @@ public class PageConfig {
                     return dirFileList;
                 }
 
-                dirFileList = Collections.unmodifiableList(listOfFiles);
+                dirFileList = listOfFiles;
             }
         }
         return dirFileList;
@@ -914,8 +917,7 @@ public class PageConfig {
     }
 
     /**
-     * Same as {@link #getRequestedProjects()}, but with a variable cookieName
-     * and parameter name.
+     * Same as {@link #getRequestedProjects()}, but with a variable cookieName and parameter name.
      *
      * @param projectParamName the name of the request parameter corresponding to a project name.
      * @param groupParamName   the name of the request parameter corresponding to a group name
@@ -949,7 +951,7 @@ public class PageConfig {
 
         List<Project> projects = getEnv().getProjectList();
         if (projects.size() == 1) {
-            Project p = projects.get(0);
+            Project p = projects.getFirst();
             if (isIndexedAndAllowed(p)) {
                 projectNames.add(p.getName());
             }
@@ -1123,35 +1125,59 @@ public class PageConfig {
      */
     public boolean isUnreadable() {
         File file = new File(getSourceRootPath(), getPath());
+        // TODO
         return file.exists() && !file.canRead();
     }
 
     /**
      * Get the file object for the given path.
      * <p>
-     * NOTE: If a repository contains hard or symbolic links, the returned file
-     * may finally point to a file outside the source root directory.
+     * Symbolic links are resolved before checking that the file is below the source root directory.
      * </p>
      * @param path the path to the file relatively to the source root
-     * @return null if the related file or directory is not
-     * available (can not be found below the source root directory), the readable file or directory otherwise.
+     * @return null if the related file or directory is not available
+     * (can not be found below the source root directory), the readable file or directory otherwise.
+     * If the {@code path} is empty, return source root file.
      * @see #getSourceRootPath()
      */
     public File getResourceFile(String path) {
-        File file;
-        file = new File(getSourceRootPath(), path);
-        if (!file.canRead()) {
+        File sourceRootFile = getEnv().getSourceRootFile();
+        if (sourceRootFile == null) {
+            LOGGER.log(Level.WARNING, "Source root file is null");
             return null;
         }
+
+        if (path.isEmpty()) {
+            return sourceRootFile;
+        }
+
+        File file;
+        try {
+            file = FileUtil.toFile(path);
+        } catch (NoPathParameterException e) {
+            LOGGER.log(Level.WARNING, "Resource path parameter null or empty");
+            return null;
+        } catch (InvalidPathException e) {
+            LOGGER.log(Level.FINE, e.getMessage());
+            return null;
+        } catch (FileNotFoundException e) {
+            LOGGER.log(Level.FINE, "Path '%s' does not exist under source root", path);
+            return null;
+        } catch (IOException e) {
+            LOGGER.log(Level.WARNING, String.format("Failed to get canonical path for resource path '%s'", path), e);
+            return null;
+        }
+
+        if (!file.canRead()) {
+            LOGGER.log(Level.FINER, String.format("resource file '%s' is not readable", path));
+            return null;
+        }
+
         return file;
     }
 
     /**
      * Get the on disk file to the request related file or directory.
-     * <p>
-     * NOTE: If a repository contains hard or symbolic links, the returned file
-     * may finally point to a file outside the source root directory.
-     * </p>
      * @return {@code new File({@link org.opengrok.indexer.index.Indexer#PATH_SEPARATOR_STRING })}
      * if the related file or directory is not available (can not be find below the source root directory),
      * the readable file or directory otherwise.
@@ -1491,7 +1517,7 @@ public class PageConfig {
      */
     public SearchHelper prepareSearch() {
         List<SortOrder> sortOrders = getSortOrder();
-        SearchHelper sh = prepareInternalSearch(sortOrders.isEmpty() ? SortOrder.RELEVANCY : sortOrders.get(0));
+        SearchHelper sh = prepareInternalSearch(sortOrders.isEmpty() ? SortOrder.RELEVANCY : sortOrders.getFirst());
 
         if (getRequestedProjects().isEmpty() && getEnv().hasProjects()) {
             sh.setErrorMsg("You must select a project!");

@@ -18,7 +18,7 @@
  */
 
 /*
- * Copyright (c) 2023, Oracle and/or its affiliates. All rights reserved.
+ * Copyright (c) 2023, 2026, Oracle and/or its affiliates. All rights reserved.
  */
 package org.opengrok.web.api.v1.controller;
 
@@ -67,7 +67,7 @@ public class DirectoryListingController {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(DirectoryListingController.class);
 
-    static class DirectoryEntryDTO implements JSONable {
+    public static class DirectoryEntryDTO implements JSONable {
         @JsonProperty
         String path;
         @JsonProperty

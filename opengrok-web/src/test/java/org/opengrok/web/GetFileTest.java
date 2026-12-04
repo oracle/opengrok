@@ -18,7 +18,7 @@
  */
 
 /*
- * Copyright (c) 2024, Oracle and/or its affiliates. All rights reserved.
+ * Copyright (c) 2024, 2026, Oracle and/or its affiliates. All rights reserved.
  */
 package org.opengrok.web;
 
@@ -30,6 +30,9 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentMatchers;
@@ -49,6 +52,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -91,6 +95,35 @@ class GetFileTest {
         HttpServletResponse response = mock(HttpServletResponse.class);
         getFile.service(request, response);
         verify(response).sendError(HttpServletResponse.SC_NOT_FOUND);
+    }
+
+    @EnabledOnOs({OS.LINUX, OS.MAC, OS.SOLARIS, OS.AIX, OS.OTHER})
+    @Test
+    void testGetFileRejectsSymlinkOutsideSourceRoot(@TempDir Path externalRoot) throws IOException {
+        Path externalFile = Files.writeString(externalRoot.resolve("external-file"), fileContent);
+        Path link = sourceRoot.resolve("external-file-link");
+        Files.createSymbolicLink(link, sourceRoot.relativize(externalFile));
+        try {
+            HttpServletRequest request = new DummyHttpServletRequest() {
+                @Override
+                public String getPathInfo() {
+                    return "/" + link.getFileName();
+                }
+
+                @Override
+                public String getServletPath() {
+                    return Prefix.RAW_P.toString();
+                }
+            };
+            HttpServletResponse response = mock(HttpServletResponse.class);
+
+            new GetFile().service(request, response);
+
+            verify(response).sendError(HttpServletResponse.SC_NOT_FOUND);
+            verify(response, never()).getOutputStream();
+        } finally {
+            Files.deleteIfExists(link);
+        }
     }
 
     @Test
