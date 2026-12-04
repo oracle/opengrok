@@ -36,6 +36,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.security.InvalidParameterException;
 import java.util.ArrayList;
@@ -1123,35 +1124,48 @@ public class PageConfig {
      */
     public boolean isUnreadable() {
         File file = new File(getSourceRootPath(), getPath());
+        // TODO
         return file.exists() && !file.canRead();
     }
 
     /**
      * Get the file object for the given path.
      * <p>
-     * NOTE: If a repository contains hard or symbolic links, the returned file
-     * may finally point to a file outside the source root directory.
+     * Symbolic links are resolved before checking that the file is below the
+     * source root directory.
      * </p>
      * @param path the path to the file relatively to the source root
-     * @return null if the related file or directory is not
-     * available (can not be found below the source root directory), the readable file or directory otherwise.
+     * @return null if the related file or directory is not available
+     * (can not be found below the source root directory), the readable file or directory otherwise.
      * @see #getSourceRootPath()
      */
     public File getResourceFile(String path) {
-        File file;
-        file = new File(getSourceRootPath(), path);
-        if (!file.canRead()) {
+        File sourceRootFile = getEnv().getSourceRootFile();
+        if (sourceRootFile == null) {
             return null;
         }
+        File file = new File(getSourceRootPath(), path);
+        try {
+            Path sourceRoot = sourceRootFile.getCanonicalFile().toPath();
+            if (!file.getCanonicalFile().toPath().startsWith(sourceRoot)) {
+                LOGGER.log(Level.FINE, String.format("Path '%s' points to outside of source root", path));
+                return null;
+            }
+        } catch (IOException e) {
+            LOGGER.log(Level.WARNING, String.format("Failed to get canonical path for resource file '%s'", path), e);
+            return null;
+        }
+
+        if (!file.canRead()) {
+            LOGGER.log(Level.FINER, String.format("Cannot read resource file '%s'", path));
+            return null;
+        }
+
         return file;
     }
 
     /**
      * Get the on disk file to the request related file or directory.
-     * <p>
-     * NOTE: If a repository contains hard or symbolic links, the returned file
-     * may finally point to a file outside the source root directory.
-     * </p>
      * @return {@code new File({@link org.opengrok.indexer.index.Indexer#PATH_SEPARATOR_STRING })}
      * if the related file or directory is not available (can not be find below the source root directory),
      * the readable file or directory otherwise.

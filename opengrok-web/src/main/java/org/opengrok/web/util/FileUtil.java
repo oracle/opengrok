@@ -57,8 +57,7 @@ public class FileUtil {
         }
 
         File file = new File(env.getSourceRootFile(), path);
-
-        if (!file.getCanonicalPath().startsWith(env.getSourceRootPath() + File.separator)) {
+        if (!file.getCanonicalFile().toPath().startsWith(env.getSourceRootPath())) {
             throw new InvalidPathException(path,
                     String.format("Path '%s' points to outside of source root", path));
         }
