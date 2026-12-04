@@ -36,7 +36,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Path;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Paths;
 import java.security.InvalidParameterException;
 import java.util.ArrayList;
@@ -97,6 +97,8 @@ import org.opengrok.indexer.web.SearchHelper;
 import org.opengrok.indexer.web.SortOrder;
 import org.opengrok.indexer.web.Util;
 import org.opengrok.indexer.web.messages.MessagesContainer.AcceptedMessage;
+import org.opengrok.web.util.FileUtil;
+import org.opengrok.web.util.NoPathParameterException;
 import org.suigeneris.jrcs.diff.Diff;
 import org.suigeneris.jrcs.diff.DifferentiationFailedException;
 
@@ -1131,33 +1133,44 @@ public class PageConfig {
     /**
      * Get the file object for the given path.
      * <p>
-     * Symbolic links are resolved before checking that the file is below the
-     * source root directory.
+     * Symbolic links are resolved before checking that the file is below the source root directory.
      * </p>
      * @param path the path to the file relatively to the source root
      * @return null if the related file or directory is not available
      * (can not be found below the source root directory), the readable file or directory otherwise.
+     * If the {@code path} is empty, return source root file.
      * @see #getSourceRootPath()
      */
     public File getResourceFile(String path) {
         File sourceRootFile = getEnv().getSourceRootFile();
         if (sourceRootFile == null) {
+            LOGGER.log(Level.WARNING, "Source root file is null");
             return null;
         }
-        File file = new File(getSourceRootPath(), path);
+
+        if (path.isEmpty()) {
+            return sourceRootFile;
+        }
+
+        File file;
         try {
-            Path sourceRoot = sourceRootFile.getCanonicalFile().toPath();
-            if (!file.getCanonicalFile().toPath().startsWith(sourceRoot)) {
-                LOGGER.log(Level.FINE, String.format("Path '%s' points to outside of source root", path));
-                return null;
-            }
+            file = FileUtil.toFile(path);
+        } catch (NoPathParameterException e) {
+            LOGGER.log(Level.WARNING, "Resource path parameter null or empty");
+            return null;
+        } catch (InvalidPathException e) {
+            LOGGER.log(Level.FINE, e.getMessage());
+            return null;
+        } catch (FileNotFoundException e) {
+            LOGGER.log(Level.FINE, "Path '%s' does not exist under source root", path);
+            return null;
         } catch (IOException e) {
-            LOGGER.log(Level.WARNING, String.format("Failed to get canonical path for resource file '%s'", path), e);
+            LOGGER.log(Level.WARNING, String.format("Failed to get canonical path for resource path '%s'", path), e);
             return null;
         }
 
         if (!file.canRead()) {
-            LOGGER.log(Level.FINER, String.format("Cannot read resource file '%s'", path));
+            LOGGER.log(Level.FINER, String.format("resource file '%s' is not readable", path));
             return null;
         }
 
