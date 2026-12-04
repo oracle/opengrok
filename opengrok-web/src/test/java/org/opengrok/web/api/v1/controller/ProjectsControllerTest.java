@@ -603,6 +603,25 @@ class ProjectsControllerTest extends OGKJerseyTest {
         assertTrue(env.getProjects().get(project).isIndexed());
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"name", "path"})
+    void testSetInvalidField(String fieldName) throws Exception {
+        final String projectName = "git";
+        try (Response response = addProject(projectName)) {
+            Project project = env.getProjects().get(projectName);
+            assertNotNull(project);
+            assertEquals(Response.Status.CREATED.getStatusCode(), response.getStatus());
+        }
+
+        try (Response response = target("projects")
+                .path(projectName)
+                .path("property/" + fieldName)
+                .request()
+                .put(Entity.text(projectName + "_foo"))) {
+            assertEquals(Response.Status.BAD_REQUEST.getStatusCode(), response.getStatus());
+        }
+    }
+
     @Test
     void testSetGet() throws Exception {
         assertTrue(env.isHandleHistoryOfRenamedFiles());

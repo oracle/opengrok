@@ -32,6 +32,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -43,6 +44,7 @@ import java.util.stream.Collectors;
 
 import jakarta.inject.Inject;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.ws.rs.BadRequestException;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
@@ -374,25 +376,32 @@ public class ProjectsController {
     @Path("/{project}/property/{field}")
     public void set(
             @PathParam("project") String projectName,
-            @PathParam("field") String field,
+            @PathParam("field") String fieldName,
             final String value
     ) throws IOException {
         // Avoid classification as a taint bug.
         projectName = Laundromat.launderInput(projectName);
-        field = Laundromat.launderInput(field);
+        fieldName = Laundromat.launderInput(fieldName);
 
         Project project = env.getProjects().get(projectName);
         if (project != null) {
+            if (fieldName.toLowerCase(Locale.ROOT).equals("name") ||
+                    fieldName.toLowerCase(Locale.ROOT).equals("path")) {
+                LOGGER.log(Level.WARNING, String.format("path and name of the project '%s' have to stay as they are",
+                        projectName));
+                throw new BadRequestException("Cannot set name or path");
+            }
+
             LOGGER.log(Level.INFO, "Setting field ''{0}'' of project ''{1}'' to ''{2}''",
-                    new Object[]{field, projectName, value});
-            ClassUtil.setFieldValue(project, field, value);
+                    new Object[]{fieldName, projectName, value});
+            ClassUtil.setFieldValue(project, fieldName, value);
 
             // Refresh field values of project's repositories as well.
             List<RepositoryInfo> riList = env.getProjectRepositoriesMap().get(project);
             if (riList != null) {
                 for (RepositoryInfo ri : riList) {
-                    if (ClassUtil.hasField(ri, field)) {
-                        ClassUtil.setFieldValue(ri, field, value);
+                    if (ClassUtil.hasField(ri, fieldName)) {
+                        ClassUtil.setFieldValue(ri, fieldName, value);
                     }
                 }
             }
