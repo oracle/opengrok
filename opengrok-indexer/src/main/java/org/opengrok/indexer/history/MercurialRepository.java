@@ -18,7 +18,7 @@
  */
 
 /*
- * Copyright (c) 2006, 2025, Oracle and/or its affiliates. All rights reserved.
+ * Copyright (c) 2006, 2026, Oracle and/or its affiliates. All rights reserved.
  * Portions Copyright (c) 2017, 2019, Chris Fraire <cfraire@me.com>.
  */
 package org.opengrok.indexer.history;
@@ -293,7 +293,7 @@ public class MercurialRepository extends RepositoryWithHistoryTraversal {
         try {
             String filename = fullPath.substring(getDirectoryName().length() + 1);
             ensureCommand(CMD_PROPERTY_KEY, CMD_FALLBACK);
-            String[] argv = {RepoCommand, "cat", "-r", revision, filename};
+            String[] argv = {RepoCommand, "cat", "-r", revision, "--", filename};
             Executor executor = new Executor(Arrays.asList(argv), directory,
                     RuntimeEnvironment.getInstance().getInteractiveCommandTimeout());
             int status = executor.exec();
@@ -412,8 +412,7 @@ public class MercurialRepository extends RepositoryWithHistoryTraversal {
         try {
             fullPath = new File(parent, basename).getCanonicalPath();
         } catch (IOException exp) {
-            LOGGER.log(Level.SEVERE,
-                    "Failed to get canonical path: {0}", exp.getClass().toString());
+            LOGGER.log(Level.SEVERE, "Failed to get canonical path: {0}", exp.getClass().toString());
             return false;
         }
 
@@ -424,17 +423,16 @@ public class MercurialRepository extends RepositoryWithHistoryTraversal {
              * renamed so we need to find its original name in that revision
              * and retry with the original name.
              */
-            String origpath;
+            String origPath;
             try {
-                origpath = findOriginalName(fullPath, rev);
+                origPath = findOriginalName(fullPath, rev);
             } catch (IOException exp) {
-                LOGGER.log(Level.SEVERE,
-                        "Failed to get original revision: {0}",
+                LOGGER.log(Level.SEVERE, "Failed to get original revision: {0}",
                         exp.getClass().toString());
                 return false;
             }
-            if (origpath != null && !origpath.equals(fullPath)) {
-                result = getHistoryRev(out::write, origpath, rev);
+            if (origPath != null && !origPath.equals(fullPath)) {
+                result = getHistoryRev(out::write, origPath, rev);
             }
         }
 
@@ -472,6 +470,7 @@ public class MercurialRepository extends RepositoryWithHistoryTraversal {
                 argv.add(revision.substring(0, revision.indexOf(':')));
             }
         }
+        argv.add("--");
         argv.add(file.getName());
         Executor executor = new Executor(argv, file.getParentFile(),
                 RuntimeEnvironment.getInstance().getInteractiveCommandTimeout());
