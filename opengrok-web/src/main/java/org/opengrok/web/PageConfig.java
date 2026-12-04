@@ -951,7 +951,7 @@ public class PageConfig {
 
         List<Project> projects = getEnv().getProjectList();
         if (projects.size() == 1) {
-            Project p = projects.get(0);
+            Project p = projects.getFirst();
             if (isIndexedAndAllowed(p)) {
                 projectNames.add(p.getName());
             }
