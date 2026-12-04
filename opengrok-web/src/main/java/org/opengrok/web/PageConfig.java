@@ -917,8 +917,7 @@ public class PageConfig {
     }
 
     /**
-     * Same as {@link #getRequestedProjects()}, but with a variable cookieName
-     * and parameter name.
+     * Same as {@link #getRequestedProjects()}, but with a variable cookieName and parameter name.
      *
      * @param projectParamName the name of the request parameter corresponding to a project name.
      * @param groupParamName   the name of the request parameter corresponding to a group name
