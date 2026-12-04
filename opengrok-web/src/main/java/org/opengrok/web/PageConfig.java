@@ -491,7 +491,7 @@ public class PageConfig {
                     return dirFileList;
                 }
 
-                dirFileList = Collections.unmodifiableList(listOfFiles);
+                dirFileList = listOfFiles;
             }
         }
         return dirFileList;
