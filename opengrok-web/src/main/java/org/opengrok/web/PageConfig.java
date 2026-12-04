@@ -1518,7 +1518,7 @@ public class PageConfig {
      */
     public SearchHelper prepareSearch() {
         List<SortOrder> sortOrders = getSortOrder();
-        SearchHelper sh = prepareInternalSearch(sortOrders.isEmpty() ? SortOrder.RELEVANCY : sortOrders.get(0));
+        SearchHelper sh = prepareInternalSearch(sortOrders.isEmpty() ? SortOrder.RELEVANCY : sortOrders.getFirst());
 
         if (getRequestedProjects().isEmpty() && getEnv().hasProjects()) {
             sh.setErrorMsg("You must select a project!");
