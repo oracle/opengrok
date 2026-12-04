@@ -34,6 +34,7 @@ import org.opengrok.indexer.analysis.Definitions;
 import org.opengrok.indexer.analysis.PendingToken;
 import org.opengrok.indexer.analysis.PendingTokenOffsetsComparator;
 import org.opengrok.indexer.analysis.StreamSource;
+import org.opengrok.indexer.analysis.Utf8TermLimiter;
 import org.opengrok.indexer.util.LineBreaker;
 import org.opengrok.indexer.util.ReaderWrapper;
 
@@ -106,7 +107,7 @@ public class DefinitionsTokenStream extends TokenStream {
 
         this.posIncrAtt.setPositionIncrement(1);
         this.termAtt.setEmpty();
-        this.termAtt.append(tok.str);
+        this.termAtt.append(Utf8TermLimiter.truncate(tok.str));
         this.offsetAtt.setOffset(tok.start, tok.end);
     }
 

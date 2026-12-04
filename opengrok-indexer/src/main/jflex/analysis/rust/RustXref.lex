@@ -233,3 +233,8 @@ File = [a-zA-Z]{FNameChar}* "." ([Rr][Ss] | [Cc][Oo][Nn][Ff] | [Tt][Xx][Tt] |
         onUriMatched(yytext(), yychar, StringUtils.END_C_COMMENT);
     }
 }
+
+<STRING, RSTRING, COMMENT, SCOMMENT> {
+%include ../CommonPrefixedFile.lexh
+%include ../CommonPlainWords.lexh
+}

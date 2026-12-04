@@ -1,0 +1,4 @@
+    leaf
+	file.txt
+    word_123 http://example.com/a foo@example.com
+    last
