@@ -18,7 +18,7 @@
  */
 
 /*
- * Copyright (c) 2024, Oracle and/or its affiliates. All rights reserved.
+ * Copyright (c) 2024, 2026, Oracle and/or its affiliates. All rights reserved.
  * Copyright (c) 2017, 2019, Chris Fraire <cfraire@me.com>.
  */
 package org.opengrok.indexer.util;
@@ -103,7 +103,7 @@ public class PathUtils {
      */
     public static String getRelativeToCanonical(Path path, Path canonical,
             Set<String> allowedSymlinks, Set<String> canonicalRoots)
-            throws IOException, ForbiddenSymlinkException, InvalidPathException {
+            throws ForbiddenSymlinkException, InvalidPathException {
 
         if (path.equals(canonical)) {
             return "";
