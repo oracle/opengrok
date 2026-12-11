@@ -193,6 +193,18 @@ public final class MessagesUtils {
     }
 
     /**
+     * Convert messages for the given project into JSON without varargs
+     * overload ambiguity in JSP EL expressions.
+     *
+     * @param project the project
+     * @return JSON string
+     * @see #messagesToJson(Project, String...)
+     */
+    public static String projectMessagesToJson(Project project) {
+        return messagesToJson(project);
+    }
+
+    /**
      * Convert messages for given group into JSON.
      *
      * @param group the group

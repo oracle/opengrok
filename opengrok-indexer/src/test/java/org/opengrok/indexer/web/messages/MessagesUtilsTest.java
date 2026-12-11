@@ -25,6 +25,7 @@ package org.opengrok.indexer.web.messages;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.opengrok.indexer.configuration.Group;
 import org.opengrok.indexer.configuration.Project;
 import org.opengrok.indexer.configuration.RuntimeEnvironment;
 
@@ -111,5 +112,31 @@ class MessagesUtilsTest {
 
         assertEquals(Message.MessageLevel.ERROR.toString(),
                 MessagesUtils.getMessageLevel(tagLevels.keySet().toArray(new String[0])));
+    }
+
+    @Test
+    void testProjectMessagesToJson() {
+        assertEquals("", MessagesUtils.projectMessagesToJson(null));
+
+        Project project = new Project("proj-alpha", "/proj-alpha");
+        Group group = new Group("group-alpha", "proj-.*");
+        project.addGroup(group);
+
+        assertEquals("", MessagesUtils.projectMessagesToJson(project));
+
+        Message projectMsg = new Message(
+                "project notice",
+                Collections.singleton(project.getName()),
+                Message.MessageLevel.INFO,
+                Duration.ofMinutes(10));
+        Message groupMsg = new Message(
+                "group warning",
+                Collections.singleton(group.getName()),
+                Message.MessageLevel.WARNING,
+                Duration.ofMinutes(10));
+        env.addMessage(projectMsg);
+        env.addMessage(groupMsg);
+
+        assertEquals(MessagesUtils.messagesToJson(project), MessagesUtils.projectMessagesToJson(project));
     }
 }
