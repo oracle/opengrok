@@ -54,12 +54,12 @@ include file="menu.jspf"
             %></div>
         </header>
         <div id="results">
-            <%= PageConfig.get(request).getEnv().getIncludeFiles().getBodyIncludeFileContent(false) %>
             <% if (PageConfig.get(request).getEnv().isDisplayRepositories()) { %><%@
 
 include file="repos.jspf"
 
             %><% } %>
+            <%= PageConfig.get(request).getEnv().getIncludeFiles().getBodyIncludeFileContent(false) %>
         </div>
 <%
 /* ---------------------- index.jsp end --------------------- */
