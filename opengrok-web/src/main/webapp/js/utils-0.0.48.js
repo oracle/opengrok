@@ -2396,10 +2396,17 @@ function escapeHtml(string) { // taken from https://stackoverflow.com/questions/
 /**
  * Returns user-specific local settings for a provided key.
  * @param key settings key
- * @returns {string} settings value or {@code undefined} if not set
+ * @returns {?string} settings value or {@code null} if not set or storage is unavailable
  */
 function getSettingsValue(key) {
-    return localStorage.getItem(key);
+    try {
+        if (typeof window.localStorage !== 'undefined' && window.localStorage !== null) {
+            return window.localStorage.getItem(key);
+        }
+    } catch (e) {
+        // Ignore storage access errors (e.g. when cookies or localStorage are disabled).
+    }
+    return null;
 }
 
 /**
@@ -2408,7 +2415,13 @@ function getSettingsValue(key) {
  */
 function onSettingsValueChange(el) {
     let value = getSettingsInputValue(el);
-    localStorage.setItem(el.name, value);
+    try {
+        if (typeof window.localStorage !== 'undefined' && window.localStorage !== null) {
+            window.localStorage.setItem(el.name, value);
+        }
+    } catch (e) {
+        // Ignore storage access or quota errors and still apply the setting for this session.
+    }
     applySettingValue(el.name, value);
 }
 
