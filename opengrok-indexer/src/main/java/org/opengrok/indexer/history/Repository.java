@@ -36,6 +36,7 @@ import java.text.ParseException;
 import java.text.ParsePosition;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.Iterator;
 import java.util.List;
@@ -87,6 +88,8 @@ public abstract class Repository extends RepositoryInfo {
      * only for files changed by the tagged commit.
      */
     protected transient NavigableSet<TagEntry> tagList = null;
+
+    private transient volatile RepositoryDateFormat dateFormat;
 
     abstract boolean fileHasHistory(File file);
 
@@ -516,8 +519,17 @@ public abstract class Repository extends RepositoryInfo {
         return false;
     }
 
-    private DateFormat getDateFormat() {
-        return new RepositoryDateFormat();
+    /**
+     * @return thread-safe date format configured with this repository's date patterns
+     */
+    DateFormat getDateFormat() {
+        RepositoryDateFormat current = dateFormat;
+        String[] currentPatterns = datePatterns;
+        if (current == null || !Arrays.equals(current.patterns, currentPatterns)) {
+            current = new RepositoryDateFormat(currentPatterns);
+            dateFormat = current;
+        }
+        return current;
     }
 
     /**
@@ -541,10 +553,7 @@ public abstract class Repository extends RepositoryInfo {
      * @throws ParseException when the string can not be parsed correctly
      */
     public Date parse(String dateString) throws ParseException {
-        final DateFormat format = getDateFormat();
-        synchronized (format) {
-            return format.parse(dateString);
-        }
+        return getDateFormat().parse(dateString);
     }
 
     static Boolean checkCmd(String... args) {
@@ -628,23 +637,44 @@ public abstract class Repository extends RepositoryInfo {
         long iterations;
     }
 
-    private class RepositoryDateFormat extends DateFormat {
+    private static class RepositoryDateFormat extends DateFormat {
         private static final long serialVersionUID = -6951382723884436414L;
 
         private final Locale locale = Locale.ENGLISH;
-        // NOTE: SimpleDateFormat is not thread-safe, lock must be held when used
-        private final SimpleDateFormat[] formatters = new SimpleDateFormat[datePatterns.length];
+        private final String[] patterns;
+        private transient volatile ThreadLocal<SimpleDateFormat[]> formatters;
 
-        {
-            // initialize date formatters
-            for (int i = 0; i < datePatterns.length; i++) {
-                formatters[i] = new SimpleDateFormat(datePatterns[i], locale);
+        RepositoryDateFormat(String[] datePatterns) {
+            this.patterns = datePatterns != null
+                    ? Arrays.copyOf(datePatterns, datePatterns.length)
+                    : new String[0];
+        }
+
+        private SimpleDateFormat[] getFormatters() {
+            ThreadLocal<SimpleDateFormat[]> tl = formatters;
+            if (tl == null) {
+                synchronized (this) {
+                    tl = formatters;
+                    if (tl == null) {
+                        tl = ThreadLocal.withInitial(this::createFormatters);
+                        formatters = tl;
+                    }
+                }
+            }
+            return tl.get();
+        }
+
+        private SimpleDateFormat[] createFormatters() {
+            SimpleDateFormat[] result = new SimpleDateFormat[patterns.length];
+            for (int i = 0; i < patterns.length; i++) {
+                result[i] = new SimpleDateFormat(patterns[i], locale);
                 /*
                  * TODO: the following would be nice - but currently it
                  * could break the compatibility with some repository dates
                  */
-                // formatters[i].setLenient(false);
+                // result[i].setLenient(false);
             }
+            return result;
         }
 
         @Override
@@ -656,7 +686,7 @@ public abstract class Repository extends RepositoryInfo {
         public Date parse(String source) throws ParseException {
             ParseException head = null;
             ParseException tail = null;
-            for (SimpleDateFormat formatter : formatters) {
+            for (SimpleDateFormat formatter : getFormatters()) {
                 try {
                     return formatter.parse(source);
                 } catch (ParseException ex1) {

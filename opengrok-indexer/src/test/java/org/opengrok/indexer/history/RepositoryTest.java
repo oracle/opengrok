@@ -26,13 +26,26 @@ package org.opengrok.indexer.history;
 import java.io.File;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.text.DateFormat;
 import java.text.ParseException;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
 import org.opengrok.indexer.configuration.CommandTimeoutType;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
@@ -133,6 +146,67 @@ class RepositoryTest {
             repository.setDatePatterns(Arrays.copyOfRange(test, 1, test.length));
             assertThrows(ParseException.class, () -> repository.parse(test[0]));
         }
+    }
+
+    @Test
+    void testConcurrentDateFormatParsing() throws Exception {
+        RepositoryImplementation repository = new RepositoryImplementation();
+        repository.setDatePatterns(new String[]{"yyyy-MM-dd HH:mm:ss Z", "yyyy/MM/dd HH:mm:ss"});
+        DateFormat sharedFormat = repository.getDateFormat();
+
+        String[] inputs = {
+            "2016-01-01 10:00:00 +0000",
+            "2019-06-15 23:45:12 +0200",
+            "2022/11/30 08:15:30",
+            "2025-02-28 14:05:09 -0500"
+        };
+        Date[] expected = new Date[inputs.length];
+        for (int i = 0; i < inputs.length; i++) {
+            expected[i] = repository.parse(inputs[i]);
+        }
+
+        int threads = 8;
+        int iterations = 200;
+        ExecutorService executor = Executors.newFixedThreadPool(threads);
+        CountDownLatch ready = new CountDownLatch(threads);
+        CountDownLatch start = new CountDownLatch(1);
+        List<Future<Void>> futures = new ArrayList<>();
+
+        try {
+            for (int t = 0; t < threads; t++) {
+                final int threadIdx = t;
+                futures.add(executor.submit((Callable<Void>) () -> {
+                    ready.countDown();
+                    start.await(10, TimeUnit.SECONDS);
+                    for (int i = 0; i < iterations; i++) {
+                        int idx = (threadIdx + i) % inputs.length;
+                        assertEquals(expected[idx], sharedFormat.parse(inputs[idx]));
+                        assertEquals(expected[idx], repository.parse(inputs[idx]));
+                    }
+                    return null;
+                }));
+            }
+            ready.await(10, TimeUnit.SECONDS);
+            start.countDown();
+            for (Future<Void> future : futures) {
+                future.get(30, TimeUnit.SECONDS);
+            }
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    @Test
+    void testDateFormatUpdatesWhenPatternsChange() throws ParseException {
+        RepositoryImplementation repository = new RepositoryImplementation();
+        repository.setDatePatterns(new String[]{"yyyy-MM-dd"});
+        Date expectedFirst = new SimpleDateFormat("yyyy-MM-dd", Locale.ENGLISH).parse("2020-03-10");
+        assertEquals(expectedFirst, repository.parse("2020-03-10"));
+
+        repository.setDatePatterns(new String[]{"yyyy/MM/dd HH:mm"});
+        assertThrows(ParseException.class, () -> repository.parse("2020-03-10"));
+        Date expectedSecond = new SimpleDateFormat("yyyy/MM/dd HH:mm", Locale.ENGLISH).parse("2020/03/10 12:30");
+        assertEquals(expectedSecond, repository.parse("2020/03/10 12:30"));
     }
 
     private static class RepositoryImplementation extends Repository {
