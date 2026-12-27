@@ -27,11 +27,17 @@ package org.opengrok.indexer.history;
 import java.io.File;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.util.Objects;
 
+import org.eclipse.jgit.api.Git;
+import org.eclipse.jgit.errors.RepositoryNotFoundException;
+import org.eclipse.jgit.lib.BranchConfig;
+import org.eclipse.jgit.lib.Constants;
+import org.jetbrains.annotations.Nullable;
 import org.opengrok.indexer.configuration.CommandTimeoutType;
 
 /**
- * Access to a Git repository.
+ * Access to a Repo workspace containing multiple Git repositories.
  *
  * @author Trond Norbye &lt;trond.norbye@gmail.com&gt;
  */
@@ -106,14 +112,42 @@ public class RepoRepository extends Repository {
         throw new UnsupportedOperationException("Should never be called!");
     }
 
-    @Override
-    String determineParent(CommandTimeoutType cmdType) throws IOException {
-        return null;
+    @Nullable
+    private Git openManifest() throws IOException {
+        try {
+            return Git.open(new File(getDirectoryName(), ".repo/manifests"));
+        } catch (RepositoryNotFoundException e) {
+            return null;
+        }
     }
 
     @Override
-    String determineBranch(CommandTimeoutType cmdType) {
-        return null;
+    String determineParent(CommandTimeoutType cmdType) throws IOException {
+        try (Git git = openManifest()) {
+            if (git == null) {
+                return null;
+            }
+            var repo = git.getRepository();
+            var branch = new BranchConfig(repo.getConfig(), repo.getBranch());
+            String remote = Objects.requireNonNullElse(branch.getRemote(), Constants.DEFAULT_REMOTE_NAME);
+            return repo.getConfig().getString("remote", remote, "url");
+        }
+    }
+
+    @Override
+    String determineBranch(CommandTimeoutType cmdType) throws IOException {
+        try (Git git = openManifest()) {
+            if (git == null) {
+                return null;
+            }
+            var repo = git.getRepository();
+            // Repo calls the local manifest branch "default" regardless of its upstream.
+            String upstream = new BranchConfig(repo.getConfig(), repo.getBranch()).getTrackingBranch();
+            if (upstream == null || repo.exactRef(upstream) == null) {
+                return null;
+            }
+            return org.eclipse.jgit.lib.Repository.shortenRefName(upstream);
+        }
     }
 
     @Override
