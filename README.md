@@ -10,6 +10,7 @@ Copyright (c) 2006, 2025 Oracle and/or its affiliates. All rights reserved.
 
 - [OpenGrok - a wicked fast source browser](#opengrok---a-wicked-fast-source-browser)
   - [1. Introduction](#1-introduction)
+    - [Previewing large source files](#previewing-large-source-files)
   - [2. OpenGrok install and setup](#2-Installation)
   - [3. Information for developers](#3-information-for-developers)
   - [4. Authors](#4-authors)
@@ -25,6 +26,17 @@ version control histories of many source code management systems.
 
 Official page of the project is on:
 <https://oracle.github.io/opengrok/>
+
+### Previewing large source files
+
+When you open a text file of at least 1 MiB in the source browser, OpenGrok
+shows a plain-text preview of up to 1,000 lines at a time. Use **Previous
+lines**, **Next lines**, or **Go to line** to navigate. Links to a line
+(such as `#50000`) open the preview at that line.
+
+The preview shortens very long lines. Choose **Full highlighted view** for
+syntax highlighting and cross-reference links, or **Download file** to get
+the complete file.
 
 ## 2. Installation
 
