@@ -22,8 +22,11 @@
  */
 package org.opengrok.indexer.configuration;
 
+import java.util.Arrays;
+
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -38,4 +41,17 @@ class ConfigurationHelpTest {
         assertTrue(samples.contains("<?"), "samples contains \"<?\"");
         assertTrue(samples.contains("user-defined"), "samples contains \"user-defined\"");
     }
+
+    @Test
+    void shouldShowSuggesterConfigOnlyInItsOwnSample() {
+        String[] sections = ConfigurationHelp.getSamples().split("(?m)^  <!-- Sample for ");
+        String suggesterProperty = "property=\"suggesterConfig\"";
+        assertEquals(0, Arrays.stream(sections)
+                .filter(section -> !section.startsWith("setSuggesterConfig.") && section.contains(suggesterProperty))
+                .count(), "Other examples should omit the suggester configuration.");
+        assertTrue(Arrays.stream(sections)
+                .anyMatch(section -> section.startsWith("setSuggesterConfig.") && section.contains(suggesterProperty)),
+                "The dedicated suggester example should contain its configuration.");
+    }
 }
+
