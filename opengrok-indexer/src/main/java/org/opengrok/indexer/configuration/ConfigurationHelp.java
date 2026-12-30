@@ -22,12 +22,17 @@
  */
 package org.opengrok.indexer.configuration;
 
+import java.beans.DefaultPersistenceDelegate;
+import java.beans.Encoder;
+import java.beans.XMLEncoder;
+import java.io.ByteArrayOutputStream;
 import java.lang.annotation.Annotation;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -75,7 +80,7 @@ public class ConfigurationHelp {
         b.append("Configuration examples:\n");
         b.append("\n");
 
-        String sample = conf.getXMLRepresentationAsString();
+        String sample = getSampleXml(conf, false);
         b.append("<!-- Sample empty configuration.xml -->\n");
         b.append(sample);
         b.append("\n");
@@ -99,10 +104,9 @@ public class ConfigurationHelp {
                     mthd);
             }
 
-            sample = conf.getXMLRepresentationAsString();
-            sample = sample.replaceFirst(
-                "(?sx)^<\\?xml.*Configuration\\d*\">\\n", "");
-            sample = sample.replaceFirst("</object>\\n</java>", "");
+            sample = getSampleXml(conf, mthd.getName().equals("setSuggesterConfig"));
+            sample = sample.replaceFirst("(?s)^<\\?xml.*?\\n <object [^\\n]*>\\n", "");
+            sample = sample.replaceFirst(" </object>\\n</java>\\n\\z", "");
 
             h.clear();
             h.append(XML_COMMENT_START);
@@ -117,6 +121,22 @@ public class ConfigurationHelp {
             b.append(sample);
         }
         return b.toString();
+    }
+
+    private static String getSampleXml(Configuration config, boolean includeSuggester) {
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        try (XMLEncoder encoder = new XMLEncoder(output)) {
+            if (!includeSuggester) {
+                encoder.setPersistenceDelegate(SuggesterConfig.class, new DefaultPersistenceDelegate() {
+                    @Override
+                    protected void initialize(Class<?> type, Object oldInstance, Object newInstance, Encoder out) {
+                        // XMLEncoder otherwise emits the contents of the unchanged default allowedFields set.
+                    }
+                });
+            }
+            encoder.writeObject(config);
+        }
+        return output.toString(StandardCharsets.UTF_8);
     }
 
     private static List<Method> getSetters(Class<?> klass) {
