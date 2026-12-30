@@ -42,7 +42,8 @@ org.opengrok.indexer.index.IndexDatabase,
 org.opengrok.indexer.search.DirectoryEntry,
 org.opengrok.indexer.util.FileExtraZipper,
 org.opengrok.indexer.util.IOUtils,
-org.opengrok.web.DirectoryListing"
+org.opengrok.web.DirectoryListing,
+org.opengrok.web.XrefPreview"
 %>
 <%@ page import="static org.opengrok.web.PageConfig.DUMMY_REVISION" %>
 <%@ page import="static org.opengrok.indexer.history.LatestRevisionUtil.getLatestRevision" %>
@@ -131,6 +132,8 @@ document.pageReady.push(function() { pageReadyList();});
     String path = cfg.getPath();
     String basename = resourceFile.getName();
     String rawPath = request.getContextPath() + Prefix.DOWNLOAD_P + path;
+    boolean previewCurrentFile = !cfg.isDir() && XrefPreview.isEnabled(resourceFile, request, cfg)
+            && AnalyzerGuru.getGenre(basename) == AbstractAnalyzer.Genre.PLAIN;
     Reader r = null;
     if (cfg.isDir()) {
         Statistics statistics = new Statistics();
@@ -209,10 +212,15 @@ document.pageReady.push(function() { pageReadyList();});
         }
 
         statistics.report(LOGGER, Level.FINE, "directory listing done", "dir.list.latency");
+    } else if (previewCurrentFile && (rev.isEmpty() || rev.equals(DUMMY_REVISION))) {
+        try (BufferedInputStream input = new BufferedInputStream(new FileInputStream(resourceFile))) {
+            XrefPreview.render(out, input, request, cfg);
+        }
     } else if (!rev.isEmpty()) {
         // requesting a revision
         File xrefFile;
-        if (cfg.isLatestRevision(rev) && (xrefFile = cfg.findDataFile()) != null) {
+        // The on-demand path checks the size and reads the content of the requested revision.
+        if (!previewCurrentFile && cfg.isLatestRevision(rev) && (xrefFile = cfg.findDataFile()) != null) {
             if (cfg.annotate()) {
                 // annotate
                 BufferedInputStream bin = new BufferedInputStream(new FileInputStream(resourceFile));

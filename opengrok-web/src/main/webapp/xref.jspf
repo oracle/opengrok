@@ -90,6 +90,9 @@ org.opengrok.indexer.web.QueryParameters"
     Download binary file, <a href="<%= rawPath %>?<%= QueryParameters.REVISION_PARAM_EQ %>
 <%= Util.uriEncode(rev) %>"><%= basename %></a>
 </div><%
+                } else if (g == Genre.PLAIN
+                        && XrefPreview.isEnabled(tempf == null ? resourceFile : tempf, request, cfg)) {
+                    XrefPreview.render(out, in, request, cfg);
                 } else {
 %>
 <div id="src">
